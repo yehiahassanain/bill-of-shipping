@@ -1,0 +1,145 @@
+.pdd-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Nav */
+.pdd-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  height: 3rem;
+  background: var(--navy-dark);
+  border-bottom: 1px solid var(--border-navy);
+  flex-shrink: 0;
+  z-index: 10;
+  gap: 1rem;
+}
+
+.pdd-nav__left { display: flex; align-items: center; gap: 1.5rem; }
+
+.pdd-nav__logo {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: 0.05em;
+}
+
+.pdd-back {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  border: 1px solid var(--border-navy);
+  padding: 0.2rem 0.6rem;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.pdd-back:hover { color: var(--blue); border-color: var(--blue); }
+
+.pdd-nav__right { font-size: 0.6rem; color: var(--muted); letter-spacing: 0.1em; }
+
+/* Sheet header */
+.pdd-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border-navy);
+  background: var(--navy);
+  flex-shrink: 0;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pdd-sheet-header__left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.pdd-badge {
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 0.2rem 0.5rem;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.pdd-filename {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--cream);
+  letter-spacing: -0.01em;
+  font-family: Georgia, serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdd-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.625rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  margin-top: 0.2rem;
+  flex-wrap: wrap;
+}
+.pdd-sep { opacity: 0.4; }
+
+.pdd-download {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--blue);
+  border: 1px solid var(--border-navy);
+  padding: 0.3rem 0.75rem;
+  text-decoration: none;
+  transition: border-color 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pdd-download:hover { border-color: var(--blue); }
+
+/* Body */
+.pdd-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* PDF Viewer */
+.pdd-viewer-wrap {
+  flex: 1;
+  min-width: 0;
+  background: #111;
+  overflow: hidden;
+}
+
+.pdd-viewer {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+/* Side panel */
+.pdd-side {
+  width: 340px;
+  min-width: 280px;
+  border-left: 1px solid var(--border-navy);
+  background: var(--navy);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}

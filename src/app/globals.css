@@ -1,26 +1,56 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --navy: #0c1e32;
+  --navy-dark: #081526;
+  --navy-light: #112438;
+  --cream: #f2ece0;
+  --cream-dark: #e8e1d3;
+  --cream-fold: #c8bfaf;
+  --ink: #1a2233;
+  --ink-light: #2d3a52;
+  --muted: #8a96a8;
+  --blue: #4a8cc4;
+  --blue-light: #5a9fd4;
+  --blue-dim: rgba(74, 140, 196, 0.15);
+  --salmon: #d9573f;
+  --salmon-light: #e06a52;
+  --grid: rgba(74, 140, 196, 0.07);
+  --border-navy: rgba(74, 140, 196, 0.18);
+  --success: #2ecc71;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100%;
+  background-color: var(--navy);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 50px 50px;
+  color: var(--cream);
+  font-family: var(--font-tech), 'IBM Plex Mono', 'Courier New', monospace;
+  -webkit-font-smoothing: antialiased;
 }
+
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(74, 140, 196, 0.3); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(74, 140, 196, 0.5); }
+
+:focus-visible { outline: 1px solid var(--blue); outline-offset: 2px; }
+::selection { background: rgba(74, 140, 196, 0.3); }
+
+a { color: inherit; text-decoration: none; }
+button, input, textarea, select { font-family: inherit; }
