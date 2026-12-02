@@ -9,7 +9,7 @@
     {
       "id": "31af27f7-763b-4b99-b17f-90bca216d246",
       "name": "أمازون",
-      "color": "#FF9900", 
+      "color": "#FF9900",
       "createdAt": "2026-09-11T18:31:02.608Z"
     },
     {
@@ -159,17 +159,6 @@
       "photos": [],
       "createdAt": "2026-11-11T18:27:07.039Z",
       "updatedAt": "2026-11-11T18:27:07.039Z"
-    },
-    {
-      "id": "ce6fe6be-1557-4803-9997-01f79dbbfd11",
-      "filename": "ce6fe6be-1557-4803-9997-01f79dbbfd11.pdf",
-      "originalName": "سلم جيم.pdf",
-      "size": 48264,
-      "categoryId": "31af27f7-763b-4b99-b17f-90bca216d246",
-      "notes": [],
-      "photos": [],
-      "createdAt": "2026-11-11T18:27:07.050Z",
-      "updatedAt": "2026-11-11T18:27:07.050Z"
     }
   ]
 }
