@@ -4,10 +4,15 @@ import { uploadStoredFile } from '@/lib/storage';
 import { randomUUID } from 'crypto';
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const categoryId = searchParams.get('category');
-  const pdfs = await getPdfs(categoryId);
-  return NextResponse.json(pdfs);
+  try {
+    const { searchParams } = new URL(request.url);
+    const categoryId = searchParams.get('category');
+    const pdfs = await getPdfs(categoryId);
+    return NextResponse.json(pdfs);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to load PDFs';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest) {

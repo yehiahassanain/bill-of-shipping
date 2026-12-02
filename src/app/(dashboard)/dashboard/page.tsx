@@ -35,6 +35,7 @@ export default function DashboardPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -44,10 +45,27 @@ export default function DashboardPage() {
     async function loadData() {
       try {
         const [pr, cr] = await Promise.all([fetch('/api/pdfs'), fetch('/api/categories')]);
-        const [pdfData, catData] = await Promise.all([pr.json(), cr.json()]);
+        const [pdfData, catData] = await Promise.all([
+          pr.json().catch(() => null),
+          cr.json().catch(() => null),
+        ]);
+        if (!active) return;
+
+        if (!pr.ok || !Array.isArray(pdfData)) {
+          setLoadError(pdfData?.error || `Failed to load documents (${pr.status})`);
+          return;
+        }
+        if (!cr.ok || !Array.isArray(catData)) {
+          setLoadError(catData?.error || `Failed to load categories (${cr.status})`);
+          return;
+        }
+
+        setLoadError(null);
+        setPdfs(pdfData);
+        setCategories(catData);
+      } catch (err) {
         if (active) {
-          setPdfs(pdfData);
-          setCategories(catData);
+          setLoadError(err instanceof Error ? err.message : 'Failed to load archive data');
         }
       } finally {
         if (active) setLoading(false);
@@ -173,6 +191,22 @@ export default function DashboardPage() {
 
       {/* ── CONTENT ── */}
       <main className="dash-main">
+        {loadError && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: '1rem',
+              padding: '0.85rem 1rem',
+              border: '1px solid #ef4444',
+              background: 'rgba(239, 68, 68, 0.1)',
+              color: '#b91c1c',
+              borderRadius: '6px',
+              fontSize: '0.9rem',
+            }}
+          >
+            <strong>Archive error:</strong> {loadError}
+          </div>
+        )}
         <div className="dash-section-header">
           <h1 className="dash-section-title">
             {activeCategory === 'all'

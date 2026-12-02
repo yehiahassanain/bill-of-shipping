@@ -25,24 +25,34 @@ const DEFAULT_CATEGORIES = [
 let redisClient: Redis | null = null;
 let seedPromise: Promise<void> | null = null;
 
+function getRedisConfig(): { url: string; token: string } | null {
+  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim();
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+
 export function isRedisEnabled(): boolean {
-  return Boolean(
-    (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) ||
-      (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN),
-  );
+  return Boolean(getRedisConfig());
 }
 
 function getRedis(): Redis {
   if (!redisClient) {
-    redisClient = Redis.fromEnv();
+    const config = getRedisConfig();
+    redisClient = config ? new Redis(config) : Redis.fromEnv();
   }
   return redisClient;
 }
 
 function assertWritableOrRedis(): void {
   if (process.env.VERCEL && !isRedisEnabled()) {
+    if (process.env.REDIS_URL) {
+      throw new Error(
+        'Found REDIS_URL (TCP Redis), but this app requires Upstash Redis REST credentials (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or KV_REST_API_URL and KV_REST_API_TOKEN).',
+      );
+    }
     throw new Error(
-      'Database is not configured for Vercel. Connect Upstash Redis (or Vercel KV) in your project Storage settings.',
+      'Database is not configured for Vercel. Connect Upstash Redis in Vercel Storage (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN) and redeploy.',
     );
   }
 }
