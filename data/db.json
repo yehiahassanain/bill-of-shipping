@@ -1,40 +1,64 @@
 {
   "categories": [
     {
-      "id": "31af27f7-763b-4b99-b17f-90bca216d246",
-      "name": "Amazon",
+      "id": "31af27f7-763b-4b99-b17f-90bca216d250",
+      "name": "شغل لازم يتسلم",
       "color": "#FF9900",
       "createdAt": "2026-09-11T18:31:02.608Z"
     },
     {
+      "id": "31af27f7-763b-4b99-b17f-90bca216d246",
+      "name": "أمازون",
+      "color": "#FF9900", 
+      "createdAt": "2026-09-11T18:31:02.608Z"
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "أمازون مجمع",
+      "color": "#E65C00",
+      "createdAt": "2026-09-23T11:50:25.000Z"
+    },
+    {
       "id": "2abea1ca-67d9-4f7c-a6cc-034ef7314de9",
-      "name": "Aramex",
+      "name": "ارامكس",
       "color": "#E8392B",
       "createdAt": "2026-09-11T18:31:02.608Z"
     },
     {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "name": "ارامكس مجمع",
+      "color": "#B71C1C",
+      "createdAt": "2026-09-23T11:50:25.000Z"
+    },
+    {
       "id": "8cd411ae-302c-4f81-83e9-c838f90d8797",
-      "name": "Jumia",
+      "name": "جوميا",
       "color": "#F86F03",
       "createdAt": "2026-09-11T18:31:02.608Z"
     },
     {
       "id": "cb62a580-7c36-421a-ac35-b51635c4a124",
-      "name": "Raneen",
+      "name": "رانين",
       "color": "#00A8E8",
       "createdAt": "2026-09-11T18:31:02.608Z"
     },
     {
       "id": "6e59e560-97a1-48d3-a55c-ab4eabdc0035",
-      "name": "Noon",
+      "name": "نون",
       "color": "#FEDC00",
       "createdAt": "2026-09-11T18:31:02.608Z"
     },
     {
       "id": "d73b3de6-3992-4908-ad46-2c6c4aac42ab",
-      "name": "Homzmart",
+      "name": "هومزمارت",
       "color": "#2ECC71",
       "createdAt": "2026-09-11T18:31:02.608Z"
+    },
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "خشب",
+      "color": "#8B4513",
+      "createdAt": "2026-09-23T11:50:25.000Z"
     }
   ],
   "pdfs": [
@@ -67,42 +91,19 @@
       "size": 213,
       "categoryId": "31af27f7-763b-4b99-b17f-90bca216d246",
       "notes": [],
-      "photos": [],
+      "photos": [
+        {
+          "id": "465c0141-34c2-4d95-8bf7-be41d669ae9f",
+          "pdfId": "5d3d2903-17d4-4c78-9f53-5b2334f75940",
+          "filename": "465c0141-34c2-4d95-8bf7-be41d669ae9f.png",
+          "originalName": "Adobe Express - file.png",
+          "mimeType": "image/png",
+          "size": 100670,
+          "createdAt": "2026-09-25T16:03:47.255Z"
+        }
+      ],
       "createdAt": "2026-09-12T21:55:32.186Z",
-      "updatedAt": "2026-09-12T21:55:32.186Z"
-    },
-    {
-      "id": "e6c49b9c-4f40-4c60-8c46-6e74fff2fda7",
-      "filename": "e6c49b9c-4f40-4c60-8c46-6e74fff2fda7.pdf",
-      "originalName": "هاند جريب سوده.pdf",
-      "size": 67512,
-      "categoryId": "2abea1ca-67d9-4f7c-a6cc-034ef7314de9",
-      "notes": [],
-      "photos": [],
-      "createdAt": "2026-09-12T21:55:52.242Z",
-      "updatedAt": "2026-09-12T21:55:52.242Z"
-    },
-    {
-      "id": "5b4f5737-35e3-4f83-b7b3-924c48829acb",
-      "filename": "5b4f5737-35e3-4f83-b7b3-924c48829acb.pdf",
-      "originalName": "استرتش كميه 3.pdf",
-      "size": 70284,
-      "categoryId": "2abea1ca-67d9-4f7c-a6cc-034ef7314de9",
-      "notes": [],
-      "photos": [],
-      "createdAt": "2026-09-12T21:55:52.260Z",
-      "updatedAt": "2026-09-12T21:55:52.260Z"
-    },
-    {
-      "id": "20b76ca6-fa75-4a29-a850-1ae0e568da73",
-      "filename": "20b76ca6-fa75-4a29-a850-1ae0e568da73.pdf",
-      "originalName": "FBN print.pdf",
-      "size": 339336,
-      "categoryId": "2abea1ca-67d9-4f7c-a6cc-034ef7314de9",
-      "notes": [],
-      "photos": [],
-      "createdAt": "2026-09-12T21:55:52.286Z",
-      "updatedAt": "2026-09-12T21:55:52.286Z"
+      "updatedAt": "2026-09-25T16:03:47.255Z"
     },
     {
       "id": "9951bc73-bea8-4939-8914-e3177c3946b1",
@@ -138,15 +139,37 @@
       "updatedAt": "2026-09-12T21:56:03.650Z"
     },
     {
-      "id": "e292a5b8-bd7a-4221-9c86-3ed8417e93f0",
-      "filename": "e292a5b8-bd7a-4221-9c86-3ed8417e93f0.pdf",
-      "originalName": "استرتش كميه 3.pdf",
-      "size": 70284,
-      "categoryId": "8cd411ae-302c-4f81-83e9-c838f90d8797",
+      "id": "a95ea4d1-6de4-4d47-a3ef-5a4d1f5eec35",
+      "filename": "a95ea4d1-6de4-4d47-a3ef-5a4d1f5eec35.pdf",
+      "originalName": "نط حبل بدزن عداد.pdf",
+      "size": 52481,
+      "categoryId": "31af27f7-763b-4b99-b17f-90bca216d246",
       "notes": [],
       "photos": [],
-      "createdAt": "2026-09-12T21:56:03.666Z",
-      "updatedAt": "2026-09-12T21:56:03.666Z"
+      "createdAt": "2026-11-11T18:27:07.014Z",
+      "updatedAt": "2026-11-11T18:27:07.014Z"
+    },
+    {
+      "id": "a6941c44-d9a7-4019-93f2-9abcfebb91a3",
+      "filename": "a6941c44-d9a7-4019-93f2-9abcfebb91a3.pdf",
+      "originalName": "قبضه ريست بص علي الصوره.pdf",
+      "size": 52586,
+      "categoryId": "31af27f7-763b-4b99-b17f-90bca216d246",
+      "notes": [],
+      "photos": [],
+      "createdAt": "2026-11-11T18:27:07.039Z",
+      "updatedAt": "2026-11-11T18:27:07.039Z"
+    },
+    {
+      "id": "ce6fe6be-1557-4803-9997-01f79dbbfd11",
+      "filename": "ce6fe6be-1557-4803-9997-01f79dbbfd11.pdf",
+      "originalName": "سلم جيم.pdf",
+      "size": 48264,
+      "categoryId": "31af27f7-763b-4b99-b17f-90bca216d246",
+      "notes": [],
+      "photos": [],
+      "createdAt": "2026-11-11T18:27:07.050Z",
+      "updatedAt": "2026-11-11T18:27:07.050Z"
     }
   ]
 }
