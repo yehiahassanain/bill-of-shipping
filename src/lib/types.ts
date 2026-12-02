@@ -20,6 +20,7 @@ export interface Photo {
   originalName: string;
   mimeType: string;
   size: number;
+  blobUrl?: string;
   createdAt: string;
 }
 
@@ -29,6 +30,7 @@ export interface PDF {
   originalName: string;
   size: number;
   categoryId: string | null;
+  blobUrl?: string;
   notes: Note[];
   photos: Photo[];
   createdAt: string;

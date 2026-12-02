@@ -1,18 +1,19 @@
 import './pdf-detail.css';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getDb } from '@/lib/db';
+import { getCategories, getPdfById } from '@/lib/db';
 import NotesPanel from '@/components/pdf/NotesPanel/NotesPanel';
 import PhotosPanel from '@/components/pdf/PhotosPanel/PhotosPanel';
 import PdfDetailTabs from './PdfDetailTabs';
 import type { Metadata } from 'next';
 
+export const dynamic = 'force-dynamic';
+
 interface Props { params: Promise<{ id: string }>; }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const db = getDb();
-  const pdf = db.pdfs.find((p) => p.id === id);
+  const pdf = await getPdfById(id);
   return { title: pdf ? `${pdf.originalName} — ARCHIVE // SYS` : 'ARCHIVE // SYS' };
 }
 
@@ -26,11 +27,10 @@ function formatDate(iso: string) {
 
 export default async function PdfDetailPage({ params }: Props) {
   const { id } = await params;
-  const db = getDb();
-  const pdf = db.pdfs.find((p) => p.id === id);
+  const [pdf, categories] = await Promise.all([getPdfById(id), getCategories()]);
   if (!pdf) notFound();
 
-  const category = db.categories.find((c) => c.id === pdf.categoryId);
+  const category = categories.find((c) => c.id === pdf.categoryId);
 
   return (
     <div className="pdd-page">

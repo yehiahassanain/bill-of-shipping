@@ -1,27 +1,30 @@
 import { NextResponse } from 'next/server';
-import { getDb, saveDb, PDFS_DIR, PHOTOS_DIR } from '@/lib/db';
-import { unlink } from 'fs/promises';
-import path from 'path';
+import { deletePdf, getPdfById } from '@/lib/db';
+import { deleteStoredFile } from '@/lib/storage';
 
 export async function GET(_req: Request, ctx: RouteContext<'/api/pdfs/[id]'>) {
   const { id } = await ctx.params;
-  const db = getDb();
-  const pdf = db.pdfs.find((p) => p.id === id);
+  const pdf = await getPdfById(id);
   if (!pdf) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json(pdf);
 }
 
 export async function DELETE(_req: Request, ctx: RouteContext<'/api/pdfs/[id]'>) {
-  const { id } = await ctx.params;
-  const db = getDb();
-  const idx = db.pdfs.findIndex((p) => p.id === id);
-  if (idx === -1) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  const pdf = db.pdfs[idx];
-  try { await unlink(path.join(PDFS_DIR, pdf.filename)); } catch {}
-  for (const photo of pdf.photos) {
-    try { await unlink(path.join(PHOTOS_DIR, photo.filename)); } catch {}
+  try {
+    const { id } = await ctx.params;
+    const pdf = await deletePdf(id);
+    if (!pdf) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    await Promise.all([
+      deleteStoredFile('pdfs', pdf.filename, pdf.blobUrl),
+      ...pdf.photos.map((photo) =>
+        deleteStoredFile('photos', photo.filename, photo.blobUrl),
+      ),
+    ]);
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to delete PDF';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-  db.pdfs.splice(idx, 1);
-  saveDb(db);
-  return NextResponse.json({ success: true });
 }

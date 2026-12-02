@@ -31,6 +31,9 @@ export default function PhotosPanel({ pdfId, initialPhotos }: PhotosPanelProps) 
       if (res.ok) {
         const photo: Photo = await res.json();
         setPhotos((prev) => [...prev, photo]);
+      } else {
+        const data = await res.json().catch(() => null);
+        alert(data?.error || `Failed to upload photo (${res.status})`);
       }
     } finally {
       setUploading(false);
@@ -43,6 +46,9 @@ export default function PhotosPanel({ pdfId, initialPhotos }: PhotosPanelProps) 
     if (res.ok) {
       setPhotos((prev) => prev.filter((p) => p.id !== photoId));
       if (lightbox?.id === photoId) setLightbox(null);
+    } else {
+      const data = await res.json().catch(() => null);
+      alert(data?.error || `Failed to remove photo (${res.status})`);
     }
   }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import './dashboard.css';
-import { useState, useEffect, useCallback, useRef, DragEvent, ChangeEvent } from 'react';
+import { useState, useEffect, useRef, DragEvent, ChangeEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { PDF, Category } from '@/lib/types';
@@ -39,19 +39,23 @@ export default function DashboardPage() {
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [pr, cr] = await Promise.all([fetch('/api/pdfs'), fetch('/api/categories')]);
-      const [pdfData, catData] = await Promise.all([pr.json(), cr.json()]);
-      setPdfs(pdfData);
-      setCategories(catData);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    let active = true;
+    async function loadData() {
+      try {
+        const [pr, cr] = await Promise.all([fetch('/api/pdfs'), fetch('/api/categories')]);
+        const [pdfData, catData] = await Promise.all([pr.json(), cr.json()]);
+        if (active) {
+          setPdfs(pdfData);
+          setCategories(catData);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
+    void loadData();
+    return () => { active = false; };
   }, []);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
 
   async function handleLogout() {
     await fetch('/api/auth', { method: 'DELETE' });
@@ -60,7 +64,9 @@ export default function DashboardPage() {
   }
 
   async function uploadFiles(files: File[], categoryId?: string) {
-    const pdfs = files.filter((f) => f.type === 'application/pdf');
+    const pdfs = files.filter(
+      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
+    );
     if (pdfs.length === 0) return;
     setUploadingCount((n) => n + pdfs.length);
     await Promise.all(
@@ -73,6 +79,9 @@ export default function DashboardPage() {
           if (res.ok) {
             const pdf: PDF = await res.json();
             setPdfs((prev) => [pdf, ...prev]);
+          } else {
+            const data = await res.json().catch(() => null);
+            alert(data?.error || `Failed to upload ${file.name} (${res.status})`);
           }
         } finally {
           setUploadingCount((n) => n - 1);
@@ -97,7 +106,12 @@ export default function DashboardPage() {
   async function handleDelete(id: string) {
     if (!confirm('Remove this sheet from the archive?')) return;
     const res = await fetch(`/api/pdfs/${id}`, { method: 'DELETE' });
-    if (res.ok) setPdfs((prev) => prev.filter((p) => p.id !== id));
+    if (res.ok) {
+      setPdfs((prev) => prev.filter((p) => p.id !== id));
+    } else {
+      const data = await res.json().catch(() => null);
+      alert(data?.error || `Failed to remove PDF (${res.status})`);
+    }
   }
 
   const filteredPdfs = pdfs.filter(
