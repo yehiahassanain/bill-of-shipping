@@ -3,6 +3,16 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { Redis } from '@upstash/redis';
 import type { Category, Database, Note, PDF, Photo } from './types';
+import { isBlobEnabled } from './storage';
+import {
+  deletePdfFromBlob,
+  ensureBlobSeeded,
+  getCategoriesFromBlob,
+  getPdfFromBlob,
+  getPdfsFromBlob,
+  saveCategoriesToBlob,
+  savePdfToBlob,
+} from './blob-db';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -21,6 +31,8 @@ const DEFAULT_CATEGORIES = [
   { name: 'Noon',     color: '#FEDC00' },
   { name: 'Homzmart', color: '#2ECC71' },
 ];
+
+type BackendMode = 'redis' | 'blob' | 'local';
 
 let redisClient: Redis | null = null;
 let seedPromise: Promise<void> | null = null;
@@ -44,17 +56,19 @@ function getRedis(): Redis {
   return redisClient;
 }
 
-function assertWritableOrRedis(): void {
-  if (process.env.VERCEL && !isRedisEnabled()) {
-    if (process.env.REDIS_URL) {
-      throw new Error(
-        'Found REDIS_URL (TCP Redis), but this app requires Upstash Redis REST credentials (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or KV_REST_API_URL and KV_REST_API_TOKEN).',
-      );
-    }
+function getBackendMode(): BackendMode {
+  if (isRedisEnabled()) return 'redis';
+  if (isBlobEnabled()) return 'blob';
+  if (!process.env.VERCEL) return 'local';
+
+  if (process.env.REDIS_URL) {
     throw new Error(
-      'Database is not configured for Vercel. Connect Upstash Redis in Vercel Storage (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN) and redeploy.',
+      'Found REDIS_URL (TCP Redis), which is not supported directly. Connect a Vercel Blob store (BLOB_READ_WRITE_TOKEN) or Upstash Redis (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN) in Vercel Storage and redeploy.',
     );
   }
+  throw new Error(
+    'Storage is not configured for Vercel. Connect a Vercel Blob store (BLOB_READ_WRITE_TOKEN) in Vercel Storage and redeploy.',
+  );
 }
 
 function buildDefaultCategories(): Category[] {
@@ -141,6 +155,16 @@ async function ensureRedisSeeded(): Promise<void> {
   return seedPromise;
 }
 
+async function ensureBackendReady(): Promise<BackendMode> {
+  const mode = getBackendMode();
+  if (mode === 'redis') {
+    await ensureRedisSeeded();
+  } else if (mode === 'blob') {
+    await ensureBlobSeeded(readLocalSeedData, buildDefaultCategories);
+  }
+  return mode;
+}
+
 /**
  * Loads a single PDF record, applies a mutator callback, and persists the updated PDF.
  */
@@ -148,8 +172,9 @@ async function mutatePdf<T>(
   pdfId: string,
   mutator: (pdf: PDF) => { save: boolean; result: T },
 ): Promise<{ found: false } | { found: true; result: T }> {
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+  const mode = await ensureBackendReady();
+
+  if (mode === 'redis') {
     const redis = getRedis();
     const pdf = await redis.hget<PDF>(REDIS_PDFS_HASH_KEY, pdfId);
     if (!pdf) return { found: false };
@@ -160,7 +185,16 @@ async function mutatePdf<T>(
     return { found: true, result };
   }
 
-  assertWritableOrRedis();
+  if (mode === 'blob') {
+    const pdf = await getPdfFromBlob(pdfId);
+    if (!pdf) return { found: false };
+    const { save, result } = mutator(pdf);
+    if (save) {
+      await savePdfToBlob(pdf);
+    }
+    return { found: true, result };
+  }
+
   const db = readLocalDb();
   const pdf = db.pdfs.find((p) => p.id === pdfId);
   if (!pdf) return { found: false };
@@ -172,24 +206,25 @@ async function mutatePdf<T>(
 }
 
 export async function seedCategoriesIfEmpty(): Promise<void> {
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
-    return;
+  const mode = await ensureBackendReady();
+  if (mode === 'local') {
+    readLocalDb();
   }
-  assertWritableOrRedis();
-  readLocalDb();
 }
 
 export async function getCategories(): Promise<Category[]> {
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+  const mode = await ensureBackendReady();
+  if (mode === 'redis') {
     return (await getRedis().get<Category[]>(REDIS_CATEGORIES_KEY)) ?? [];
   }
-  assertWritableOrRedis();
+  if (mode === 'blob') {
+    return await getCategoriesFromBlob();
+  }
   return readLocalDb().categories;
 }
 
 export async function addCategory(name: string, color?: string): Promise<Category> {
+  const mode = await ensureBackendReady();
   const category: Category = {
     id: randomUUID(),
     name: name.trim(),
@@ -197,8 +232,7 @@ export async function addCategory(name: string, color?: string): Promise<Categor
     createdAt: new Date().toISOString(),
   };
 
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+  if (mode === 'redis') {
     const redis = getRedis();
     const categories = (await redis.get<Category[]>(REDIS_CATEGORIES_KEY)) ?? [];
     categories.push(category);
@@ -206,7 +240,13 @@ export async function addCategory(name: string, color?: string): Promise<Categor
     return category;
   }
 
-  assertWritableOrRedis();
+  if (mode === 'blob') {
+    const categories = await getCategoriesFromBlob();
+    categories.push(category);
+    await saveCategoriesToBlob(categories);
+    return category;
+  }
+
   const db = readLocalDb();
   db.categories.push(category);
   writeLocalDb(db);
@@ -214,13 +254,15 @@ export async function addCategory(name: string, color?: string): Promise<Categor
 }
 
 export async function getPdfs(categoryId?: string | null): Promise<PDF[]> {
+  const mode = await ensureBackendReady();
   let pdfs: PDF[];
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+
+  if (mode === 'redis') {
     const map = await getRedis().hgetall<Record<string, PDF>>(REDIS_PDFS_HASH_KEY);
     pdfs = map ? Object.values(map) : [];
+  } else if (mode === 'blob') {
+    pdfs = await getPdfsFromBlob();
   } else {
-    assertWritableOrRedis();
     pdfs = readLocalDb().pdfs;
   }
 
@@ -233,21 +275,26 @@ export async function getPdfs(categoryId?: string | null): Promise<PDF[]> {
 }
 
 export async function getPdfById(id: string): Promise<PDF | null> {
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+  const mode = await ensureBackendReady();
+  if (mode === 'redis') {
     return (await getRedis().hget<PDF>(REDIS_PDFS_HASH_KEY, id)) ?? null;
   }
-  assertWritableOrRedis();
+  if (mode === 'blob') {
+    return await getPdfFromBlob(id);
+  }
   return readLocalDb().pdfs.find((p) => p.id === id) ?? null;
 }
 
 export async function createPdf(pdf: PDF): Promise<PDF> {
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+  const mode = await ensureBackendReady();
+  if (mode === 'redis') {
     await getRedis().hset(REDIS_PDFS_HASH_KEY, { [pdf.id]: pdf });
     return pdf;
   }
-  assertWritableOrRedis();
+  if (mode === 'blob') {
+    await savePdfToBlob(pdf);
+    return pdf;
+  }
   const db = readLocalDb();
   db.pdfs.push(pdf);
   writeLocalDb(db);
@@ -255,16 +302,18 @@ export async function createPdf(pdf: PDF): Promise<PDF> {
 }
 
 export async function deletePdf(id: string): Promise<PDF | null> {
-  if (isRedisEnabled()) {
-    await ensureRedisSeeded();
+  const mode = await ensureBackendReady();
+  if (mode === 'redis') {
     const redis = getRedis();
     const pdf = await redis.hget<PDF>(REDIS_PDFS_HASH_KEY, id);
     if (!pdf) return null;
     await redis.hdel(REDIS_PDFS_HASH_KEY, id);
     return pdf;
   }
+  if (mode === 'blob') {
+    return await deletePdfFromBlob(id);
+  }
 
-  assertWritableOrRedis();
   const db = readLocalDb();
   const idx = db.pdfs.findIndex((p) => p.id === id);
   if (idx === -1) return null;

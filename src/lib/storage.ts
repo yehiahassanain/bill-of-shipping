@@ -1,7 +1,16 @@
 import fs from 'fs';
 import path from 'path';
 import { readFile, writeFile, unlink } from 'fs/promises';
-import { put, get, del, BlobAccessError, type BlobAccessType } from '@vercel/blob';
+import {
+  put,
+  get,
+  del,
+  list,
+  BlobAccessError,
+  type BlobAccessType,
+  type ListBlobResultBlob,
+  type PutBlobResult,
+} from '@vercel/blob';
 
 export type FileKind = 'pdfs' | 'photos';
 
@@ -38,6 +47,106 @@ function assertWritableOrBlob(): void {
 }
 
 /**
+ * Uploads any Buffer/string to Vercel Blob, automatically adapting to public or private stores.
+ */
+export async function putToVercelBlob(
+  pathname: string,
+  body: Buffer | string,
+  contentType: string,
+): Promise<PutBlobResult> {
+  const preferred = getPreferredBlobAccess();
+  try {
+    return await put(pathname, body, {
+      access: preferred,
+      contentType,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+    });
+  } catch (err) {
+    if (err instanceof BlobAccessError) {
+      return await put(pathname, body, {
+        access: getOtherBlobAccess(preferred),
+        contentType,
+        addRandomSuffix: false,
+        allowOverwrite: true,
+      });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Reads a blob stream from Vercel Blob by URL or pathname, handling public/private stores.
+ */
+export async function getFromVercelBlob(
+  urlOrPathname: string,
+): Promise<{ stream: ReadableStream<Uint8Array>; contentType: string } | null> {
+  const isUrl = urlOrPathname.startsWith('http://') || urlOrPathname.startsWith('https://');
+  const inferredAccess: BlobAccessType = isUrl
+    ? urlOrPathname.includes('.private.blob.vercel-storage.com')
+      ? 'private'
+      : 'public'
+    : getPreferredBlobAccess();
+
+  try {
+    const res = await get(urlOrPathname, { access: inferredAccess });
+    if (res && res.statusCode === 200) {
+      return { stream: res.stream, contentType: res.blob.contentType };
+    }
+  } catch (err) {
+    if (err instanceof BlobAccessError || !isUrl) {
+      try {
+        const fallbackRes = await get(urlOrPathname, {
+          access: getOtherBlobAccess(inferredAccess),
+        });
+        if (fallbackRes && fallbackRes.statusCode === 200) {
+          return { stream: fallbackRes.stream, contentType: fallbackRes.blob.contentType };
+        }
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Lists all blobs matching a prefix, paginating through all cursors.
+ */
+export async function listBlobsAll(prefix: string): Promise<ListBlobResultBlob[]> {
+  const all: ListBlobResultBlob[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor, limit: 1000 });
+    all.push(...page.blobs);
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return all;
+}
+
+/**
+ * Reads and parses a JSON object stored in Vercel Blob.
+ */
+export async function readBlobJson<T>(urlOrPathname: string): Promise<T | null> {
+  const res = await getFromVercelBlob(urlOrPathname);
+  if (!res) return null;
+  return (await new Response(res.stream).json()) as T;
+}
+
+/**
+ * Deletes one or more blob URLs/pathnames, ignoring missing-blob errors.
+ */
+export async function deleteBlobs(urlsOrPathnames: string[]): Promise<void> {
+  if (urlsOrPathnames.length === 0) return;
+  try {
+    await del(urlsOrPathnames);
+  } catch {
+    // Ignore missing blobs
+  }
+}
+
+/**
  * Stores a PDF or photo buffer in Vercel Blob (when configured) or on local disk during development.
  */
 export async function uploadStoredFile(
@@ -47,36 +156,16 @@ export async function uploadStoredFile(
   contentType: string,
 ): Promise<{ blobUrl?: string }> {
   if (isBlobEnabled()) {
-    const pathname = getBlobPathname(kind, filename);
-    const preferred = getPreferredBlobAccess();
-    try {
-      const result = await put(pathname, buffer, {
-        access: preferred,
-        contentType,
-        addRandomSuffix: false,
-        allowOverwrite: true,
-      });
-      return { blobUrl: result.url };
-    } catch (err) {
-      if (err instanceof BlobAccessError) {
-        const result = await put(pathname, buffer, {
-          access: getOtherBlobAccess(preferred),
-          contentType,
-          addRandomSuffix: false,
-          allowOverwrite: true,
-        });
-        return { blobUrl: result.url };
-      }
-      throw err;
-    }
+    const result = await putToVercelBlob(getBlobPathname(kind, filename), buffer, contentType);
+    return { blobUrl: result.url };
   }
 
   assertWritableOrBlob();
 
   const filePath = getLocalFilePath(kind, filename);
   const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+    fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
   }
   await writeFile(filePath, buffer);
   return {};
@@ -92,28 +181,9 @@ export async function readStoredFile(
 ): Promise<{ data: ReadableStream<Uint8Array> | Buffer; contentType?: string } | null> {
   if (isBlobEnabled()) {
     const target = blobUrl || getBlobPathname(kind, filename);
-    const inferredAccess: BlobAccessType = blobUrl
-      ? blobUrl.includes('.private.blob.vercel-storage.com')
-        ? 'private'
-        : 'public'
-      : getPreferredBlobAccess();
-
-    try {
-      const res = await get(target, { access: inferredAccess });
-      if (res && res.statusCode === 200) {
-        return { data: res.stream, contentType: res.blob.contentType };
-      }
-    } catch (err) {
-      if (err instanceof BlobAccessError || !blobUrl) {
-        try {
-          const fallbackRes = await get(target, { access: getOtherBlobAccess(inferredAccess) });
-          if (fallbackRes && fallbackRes.statusCode === 200) {
-            return { data: fallbackRes.stream, contentType: fallbackRes.blob.contentType };
-          }
-        } catch {
-          // Fall through to local file check (handles pre-existing repo files in data/uploads)
-        }
-      }
+    const res = await getFromVercelBlob(target);
+    if (res) {
+      return { data: res.stream, contentType: res.contentType };
     }
   }
 
@@ -135,11 +205,7 @@ export async function deleteStoredFile(
   blobUrl?: string,
 ): Promise<void> {
   if (isBlobEnabled()) {
-    try {
-      await del(blobUrl || getBlobPathname(kind, filename));
-    } catch {
-      // Ignore if blob does not exist or was a pre-existing local-only file
-    }
+    await deleteBlobs([blobUrl || getBlobPathname(kind, filename)]);
   }
 
   if (!process.env.VERCEL) {
