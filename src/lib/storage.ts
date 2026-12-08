@@ -16,8 +16,20 @@ export type FileKind = 'pdfs' | 'photos';
 
 const UPLOADS_DIR = path.join(process.cwd(), 'data', 'uploads');
 
+function getBlobToken(): string | undefined {
+  const direct = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (direct) return direct;
+  const prefixedKey = Object.keys(process.env).find((k) => k.endsWith('_READ_WRITE_TOKEN'));
+  return prefixedKey ? process.env[prefixedKey]?.trim() : undefined;
+}
+
+function getBlobAuthOptions(): { token?: string } {
+  const token = getBlobToken();
+  return token ? { token } : {};
+}
+
 export function isBlobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+  return Boolean(getBlobToken() || process.env.BLOB_STORE_ID);
 }
 
 function getPreferredBlobAccess(): BlobAccessType {
@@ -55,8 +67,10 @@ export async function putToVercelBlob(
   contentType: string,
 ): Promise<PutBlobResult> {
   const preferred = getPreferredBlobAccess();
+  const auth = getBlobAuthOptions();
   try {
     return await put(pathname, body, {
+      ...auth,
       access: preferred,
       contentType,
       addRandomSuffix: false,
@@ -65,6 +79,7 @@ export async function putToVercelBlob(
   } catch (err) {
     if (err instanceof BlobAccessError) {
       return await put(pathname, body, {
+        ...auth,
         access: getOtherBlobAccess(preferred),
         contentType,
         addRandomSuffix: false,
@@ -81,6 +96,7 @@ export async function putToVercelBlob(
 export async function getFromVercelBlob(
   urlOrPathname: string,
 ): Promise<{ stream: ReadableStream<Uint8Array>; contentType: string } | null> {
+  const auth = getBlobAuthOptions();
   const isUrl = urlOrPathname.startsWith('http://') || urlOrPathname.startsWith('https://');
   const inferredAccess: BlobAccessType = isUrl
     ? urlOrPathname.includes('.private.blob.vercel-storage.com')
@@ -89,7 +105,7 @@ export async function getFromVercelBlob(
     : getPreferredBlobAccess();
 
   try {
-    const res = await get(urlOrPathname, { access: inferredAccess });
+    const res = await get(urlOrPathname, { ...auth, access: inferredAccess });
     if (res && res.statusCode === 200) {
       return { stream: res.stream, contentType: res.blob.contentType };
     }
@@ -97,6 +113,7 @@ export async function getFromVercelBlob(
     if (err instanceof BlobAccessError || !isUrl) {
       try {
         const fallbackRes = await get(urlOrPathname, {
+          ...auth,
           access: getOtherBlobAccess(inferredAccess),
         });
         if (fallbackRes && fallbackRes.statusCode === 200) {
@@ -115,10 +132,11 @@ export async function getFromVercelBlob(
  * Lists all blobs matching a prefix, paginating through all cursors.
  */
 export async function listBlobsAll(prefix: string): Promise<ListBlobResultBlob[]> {
+  const auth = getBlobAuthOptions();
   const all: ListBlobResultBlob[] = [];
   let cursor: string | undefined;
   do {
-    const page = await list({ prefix, cursor, limit: 1000 });
+    const page = await list({ ...auth, prefix, cursor, limit: 1000 });
     all.push(...page.blobs);
     cursor = page.hasMore ? page.cursor : undefined;
   } while (cursor);
@@ -140,7 +158,7 @@ export async function readBlobJson<T>(urlOrPathname: string): Promise<T | null> 
 export async function deleteBlobs(urlsOrPathnames: string[]): Promise<void> {
   if (urlsOrPathnames.length === 0) return;
   try {
-    await del(urlsOrPathnames);
+    await del(urlsOrPathnames, getBlobAuthOptions());
   } catch {
     // Ignore missing blobs
   }
