@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { Redis } from '@upstash/redis';
 import type { Category, Database, Note, PDF, Photo } from './types';
 import { isBlobEnabled } from './storage';
+import { getRedis, isRedisEnabled } from './redis-client';
 import {
   deletePdfFromBlob,
   ensureBlobSeeded,
@@ -34,27 +34,9 @@ const DEFAULT_CATEGORIES = [
 
 type BackendMode = 'redis' | 'blob' | 'local';
 
-let redisClient: Redis | null = null;
 let seedPromise: Promise<void> | null = null;
 
-function getRedisConfig(): { url: string; token: string } | null {
-  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim();
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
-  if (!url || !token) return null;
-  return { url, token };
-}
-
-export function isRedisEnabled(): boolean {
-  return Boolean(getRedisConfig());
-}
-
-function getRedis(): Redis {
-  if (!redisClient) {
-    const config = getRedisConfig();
-    redisClient = config ? new Redis(config) : Redis.fromEnv();
-  }
-  return redisClient;
-}
+export { isRedisEnabled };
 
 function getBackendMode(): BackendMode {
   if (isRedisEnabled()) return 'redis';

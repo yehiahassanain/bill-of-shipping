@@ -11,10 +11,13 @@ import {
   type ListBlobResultBlob,
   type PutBlobResult,
 } from '@vercel/blob';
+import { isRedisEnabled } from './redis-client';
+import { deleteFileFromRedis, readFileFromRedis, uploadFileToRedis } from './redis-files';
 
 export type FileKind = 'pdfs' | 'photos';
 
 const UPLOADS_DIR = path.join(process.cwd(), 'data', 'uploads');
+const BLOB_FOLDER_PREFIX = 'bill-of-shipping';
 
 function getBlobToken(): string | undefined {
   const direct = process.env.BLOB_READ_WRITE_TOKEN?.trim();
@@ -47,13 +50,18 @@ function getLocalFilePath(kind: FileKind, filename: string): string {
 
 function getBlobPathname(kind: FileKind, filename: string): string {
   const safeName = path.basename(filename);
+  return `${BLOB_FOLDER_PREFIX}/${kind}/${safeName}`;
+}
+
+function getLegacyBlobPathname(kind: FileKind, filename: string): string {
+  const safeName = path.basename(filename);
   return `${kind}/${safeName}`;
 }
 
-function assertWritableOrBlob(): void {
-  if (process.env.VERCEL && !isBlobEnabled()) {
+function assertWritableOrRemote(): void {
+  if (process.env.VERCEL && !isBlobEnabled() && !isRedisEnabled()) {
     throw new Error(
-      'Vercel Blob is not configured. Connect a Vercel Blob store in your project Storage settings (BLOB_READ_WRITE_TOKEN is missing).',
+      'File storage is not configured for Vercel. Connect Upstash Redis or Vercel Blob in your project Storage settings.',
     );
   }
 }
@@ -165,7 +173,7 @@ export async function deleteBlobs(urlsOrPathnames: string[]): Promise<void> {
 }
 
 /**
- * Stores a PDF or photo buffer in Vercel Blob (when configured) or on local disk during development.
+ * Stores a PDF or photo buffer in Vercel Blob (if configured), Upstash Redis (if configured), or local disk in dev.
  */
 export async function uploadStoredFile(
   kind: FileKind,
@@ -178,7 +186,12 @@ export async function uploadStoredFile(
     return { blobUrl: result.url };
   }
 
-  assertWritableOrBlob();
+  if (isRedisEnabled()) {
+    await uploadFileToRedis(kind, filename, buffer, contentType);
+    return {};
+  }
+
+  assertWritableOrRemote();
 
   const filePath = getLocalFilePath(kind, filename);
   const dir = path.dirname(filePath);
@@ -190,7 +203,7 @@ export async function uploadStoredFile(
 }
 
 /**
- * Reads a stored PDF or photo from Vercel Blob (by blobUrl or pathname) or falls back to local disk.
+ * Reads a stored PDF or photo from Vercel Blob, Upstash Redis, or local disk.
  */
 export async function readStoredFile(
   kind: FileKind,
@@ -202,6 +215,19 @@ export async function readStoredFile(
     const res = await getFromVercelBlob(target);
     if (res) {
       return { data: res.stream, contentType: res.contentType };
+    }
+    if (!blobUrl) {
+      const legacyRes = await getFromVercelBlob(getLegacyBlobPathname(kind, filename));
+      if (legacyRes) {
+        return { data: legacyRes.stream, contentType: legacyRes.contentType };
+      }
+    }
+  }
+
+  if (isRedisEnabled()) {
+    const redisFile = await readFileFromRedis(kind, filename);
+    if (redisFile) {
+      return redisFile;
     }
   }
 
@@ -215,7 +241,7 @@ export async function readStoredFile(
 }
 
 /**
- * Deletes a stored PDF or photo from Vercel Blob and/or local disk.
+ * Deletes a stored PDF or photo from Vercel Blob, Upstash Redis, and/or local disk.
  */
 export async function deleteStoredFile(
   kind: FileKind,
@@ -224,6 +250,10 @@ export async function deleteStoredFile(
 ): Promise<void> {
   if (isBlobEnabled()) {
     await deleteBlobs([blobUrl || getBlobPathname(kind, filename)]);
+  }
+
+  if (isRedisEnabled()) {
+    await deleteFileFromRedis(kind, filename);
   }
 
   if (!process.env.VERCEL) {
